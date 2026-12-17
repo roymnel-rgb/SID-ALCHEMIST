@@ -13,7 +13,7 @@
 | `separate.py`, `hardware.py` | Stem separation; device and segment size from free VRAM; CPU fallback. |
 | `analysis.py` | Tempo, beats, key, chords, sections, drum onsets, preset suggestion. |
 | `transcribe.py` | Basic Pitch (ONNX) for polyphony, pYIN for bass and vocals. |
-| `arrange.py` | Voice allocation: a table of *lanes* per SID mode; drum/note voice sharing; ring/sync donors. |
+| `arrange.py` | Voice allocation: a table of *lanes* per SID mode; drum/note voice sharing; ring/sync donors; thins added layers in quiet sections and adds chorus fills. |
 | `instruments.py` | Instrument parameters and genre presets. |
 | `driver.py` | The C64-style player: 200 Hz ticks, ADSR, PWM, vibrato, portamento, arpeggio, drum wavetables, hard restart, filter. |
 | `native/sidshim.cpp`, `sid.py` | C ABI over libresidfp; exact-clock resampling. |

@@ -121,22 +121,38 @@ def sections(y: np.ndarray, beats: list[float], duration: float, sr: int = SR_A)
     if duration < 30 or len(beats) < 16:
         return [Section(0.0, duration, "song")]
     frames = librosa.time_to_frames(beats, sr=sr, hop_length=HOP)
-    feats = np.vstack([chroma(y, sr), librosa.feature.mfcc(y=y, sr=sr, hop_length=HOP, n_mfcc=13) / 100])
-    synced = librosa.util.sync(feats, frames, aggregate=np.median)
-    k = int(np.clip(duration / 30, 3, 9))
-    bounds = librosa.segment.agglomerative(synced, k)
-    times = sorted({0.0, duration, *[beats[min(b, len(beats) - 1)] for b in bounds if b > 0]})
+    c = chroma(y, sr)
+    mfcc = librosa.feature.mfcc(y=y, sr=sr, hop_length=HOP, n_mfcc=13) / 100
     rms = librosa.feature.rms(y=y, hop_length=HOP)[0]
+    n = min(c.shape[1], mfcc.shape[1], len(rms))
+    loudness = 3 * rms[None, :n] / (np.percentile(rms, 95) + 1e-9)     # arrangement changes move level
+    feats = np.vstack([c[:, :n], mfcc[:, :n], loudness])
+    synced = librosa.util.sync(feats, frames, aggregate=np.median)
+    k = int(np.clip(duration / 12, 3, 16))
+    bounds = librosa.segment.agglomerative(synced, min(k, synced.shape[1]))
+    # Snap to bar lines (assuming 4/4 from the first beat) and drop slivers under two bars.
+    cuts: list[int] = []
+    for b in sorted({4 * int(round(int(x) / 4)) for x in bounds}):
+        if 8 <= b <= len(beats) - 8 and (not cuts or b - cuts[-1] >= 8):
+            cuts.append(b)
+    times = [0.0, *[beats[b] for b in cuts], duration]
     levels = []
     for a, b in zip(times, times[1:]):
         i, j = librosa.time_to_frames([a, b], sr=sr, hop_length=HOP)
         levels.append(float(np.mean(rms[i:max(i + 1, j)])))
     hi = np.percentile(levels, 65)
+    uniform = max(levels) < 1.15 * min(levels)      # nothing to tell sections apart by
     out = []
     for n, (a, b) in enumerate(zip(times, times[1:])):
-        label = ("intro" if n == 0 else "outro" if n == len(levels) - 1 else
-                 "chorus" if levels[n] >= hi else "break" if levels[n] < 0.55 * hi else "verse")
-        out.append(Section(float(a), float(b), label))
+        # Only a short, quieter first or last stretch counts as an intro or outro.
+        edge = not uniform and levels[n] < hi and b - a <= 0.35 * duration
+        label = ("intro" if n == 0 and edge else "outro" if n == len(levels) - 1 and edge else
+                 "chorus" if uniform or levels[n] >= hi else
+                 "break" if levels[n] < 0.55 * hi else "verse")
+        if out and out[-1].label == label:
+            out[-1].end = float(b)
+        else:
+            out.append(Section(float(a), float(b), label))
     return out
 
 

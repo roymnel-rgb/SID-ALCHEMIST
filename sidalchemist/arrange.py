@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 
 from .instruments import PRESETS, Instrument, Preset, library_with
-from .model import Note, Score
+from .model import Hit, Note, Score
 
 MODES = {"c64": 1, "dual": 2, "quad": 4, "extended": 8}
 MODE_LABELS = {"c64": "Authentic C64 (3 voices)", "dual": "Dual SID stereo (6)",
@@ -203,6 +203,45 @@ def _lane_events(score: Score, preset: Preset, lane: Lane, use_vocals: bool) -> 
     return events
 
 
+# How full each kind of section is allowed to sound. Primary voices always play;
+# these only thin the added layers (doubles, echoes, counter lines).
+QUIET = ("intro", "break", "outro")
+
+
+def _layer_level(label: str, lane: Lane, echo: float) -> float:
+    double = bool(lane.detune or lane.octave or lane.delay_beats) and lane.role != "drums"
+    if label in QUIET:
+        return 0.0 if double or lane.role == "counter" else 1.0
+    if label == "verse":
+        if lane.octave or lane.delay_beats > 1.5 * echo:
+            return 0.0
+        return 0.7 if double else 1.0
+    return 1.0                                   # chorus, or a song without sections
+
+
+def _follow_sections(events: list[Event], score: Score, lane: Lane, echo: float) -> list[Event]:
+    beat = 60.0 / score.tempo
+    out = []
+    for e in events:
+        t = e.start - lane.delay_beats * beat     # judge an echo by when the note was played
+        label = next((s.label for s in score.sections if s.start - 0.05 <= t < s.end - 0.05), "")
+        level = _layer_level(label, lane, echo)
+        if level:
+            out.append(replace(e, velocity=e.velocity * level))
+    return out
+
+
+def _fills(score: Score) -> list[Hit]:
+    """A rising sixteenth-note snare roll over the beat that leads into each chorus."""
+    if not score.drums or score.tempo <= 0:
+        return []
+    step = 15.0 / score.tempo
+    return [Hit(s.start - (4 - i) * step, "snare", 0.45 + 0.15 * i)
+            for prev, s in zip(score.sections, score.sections[1:])
+            if s.label == "chorus" and prev.label != "chorus" and s.start >= 4 * step
+            for i in range(4)]
+
+
 DRUM_LENGTH = {"kick": 0.075, "snare": 0.095, "hat": 0.022}
 DRUM_PRIORITY = {"kick": 3, "snare": 2, "hat": 1}
 
@@ -237,12 +276,14 @@ def _merge_drums(events: list[Event], score: Score, kinds: tuple) -> list[Event]
 
 def arrange(score: Score, mode: str = "dual", preset: str | None = None, model: int | None = None,
             assignments: dict[str, str] | None = None, use_vocals: bool = True,
-            drums: bool = True, overrides: dict | None = None, muted: tuple | list = ()) -> Arrangement:
+            drums: bool = True, overrides: dict | None = None, muted: tuple | list = (),
+            dynamics: bool = True) -> Arrangement:
     """assignments maps a role (or "chip:voice") to an instrument name from the library."""
     p = PRESETS[preset or score.genre]
     assignments = assignments or {}
     lib = library_with(overrides)
     voices: list[Voice] = []
+    drum_score = replace(score, drums=score.drums + _fills(score)) if dynamics else score
     for chip, lanes in enumerate(lanes_for(mode, p.echo_beats)):
         for v, lane in enumerate(lanes):
             inst = None
@@ -252,8 +293,10 @@ def arrange(score: Score, mode: str = "dual", preset: str | None = None, model: 
                 if lane.role == "lead" and use_vocals and score.vocal and not name:
                     inst = p.instrument("vocal", lib)
             events = _lane_events(score, p, lane, use_vocals)
+            if dynamics:
+                events = _follow_sections(events, score, lane, p.echo_beats)
             if drums and lane.drums:
-                events = _merge_drums(events, score, lane.drums)
+                events = _merge_drums(events, drum_score, lane.drums)
             voices.append(Voice(chip, v, lane, inst, events))
 
     arr = Arrangement(mode, model or p.model, p, voices, score.duration)

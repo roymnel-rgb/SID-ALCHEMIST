@@ -1,4 +1,4 @@
-# Development status: 0.1.0 (2026-12-16)
+# Development status: 0.2.0 (2026-12-16)
 
 ## Verified (automated tests, or an install on clean-ish Ubuntu 24.04)
 * File → analysis → arrangement → emulated SID → MP3 320k / WAV 24-bit / FLAC / MIDI.
@@ -11,8 +11,12 @@
 
 ## Measured on the synthetic test song (basic split, no AI)
 Tempo 123.8 (true 124) · key A minor (correct) · chords all correct · bass note F1 0.97 ·
-melody F1 0.75 · kick precision 0.89 / recall 0.98, snare and hat 1.00.
+melody F1 0.89 · kick precision 0.89 / recall 0.98, snare and hat 1.00.
 A 4-minute song in 24-voice mode took about 2 minutes on 2 CPU cores, peak 2.7 GB RAM.
+
+`tests/benchmark.py` repeats the note tests over five variants (key, tempo, lead tone):
+mean melody F1 0.94 (was 0.86 in 0.1.0), bass F1 0.99. The ghost-note filter was tuned on these,
+so treat them as optimistic.
 
 **These figures are for a clean, simple, computer-generated song. Real recordings will do worse.**
 
@@ -31,8 +35,10 @@ A 4-minute song in 24-voice mode took about 2 minutes on 2 CPU cores, peak 2.7 G
 ## Known limitations
 * Melody extraction from the full mix is the weakest stage without AI stems.
 * Genre is a rule of thumb from tempo and kick pattern; choose the preset yourself if it matters.
-* Arrangements follow the transcription: no new fills, counter-melodies or section-by-section
-  instrument changes yet.
+* Sections change how full the arrangement is (plus a snare fill into choruses), not which
+  instruments play. No new counter-melodies.
+* Section detection was checked only on synthetic songs, assumes 4/4 from the first beat and
+  labels by loudness. Untick "Follow song sections" (CLI: `--flat`) if it guesses badly.
 * Constant tempo is assumed for the delay and bass figures.
 * Individual notes cannot be edited in the app (export MIDI, edit, re-import).
 * One Spotify track link at a time; playlists and albums are not read.
@@ -41,6 +47,6 @@ A 4-minute song in 24-voice mode took about 2 minutes on 2 CPU cores, peak 2.7 G
 
 ## Next
 1. Run real songs with Demucs; tune transcription and presets from listening.
-2. Section-aware arranging (instrument changes, fills, breakdowns).
+2. Per-section instrument changes and breakdown effects.
 3. Note editor with a confidence filter.
 4. Optional higher-quality vocal separation if a suitably licensed model is found.

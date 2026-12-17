@@ -24,6 +24,7 @@ def main(argv=None) -> int:
     ap.add_argument("--model", type=int, choices=(6581, 8580))
     ap.add_argument("--separation", choices=("auto", "demucs", "hpss"), default="auto")
     ap.add_argument("--vocals", choices=("lead", "remove"), default="lead")
+    ap.add_argument("--flat", action="store_true", help="same arrangement throughout (ignore song sections)")
     ap.add_argument("--drums", choices=("sid", "original", "none"), default="sid")
     ap.add_argument("--replace-vocals-only", action="store_true")
     ap.add_argument("--project", help="also save the editable project (.sidproj)")
@@ -41,7 +42,8 @@ def main(argv=None) -> int:
         ap.error("a source is required")
 
     opts = Options(mode=a.mode, preset=a.preset, model=a.model, separation=a.separation, vocals=a.vocals,
-                   drums=a.drums, replace_vocals_only=a.replace_vocals_only)
+                   drums=a.drums, replace_vocals_only=a.replace_vocals_only,
+                   dynamics=not a.flat)
     rep = Reporter(on_progress=lambda f, s: print(f"[{f * 100:5.1f}%] {s}", file=sys.stderr),
                    on_log=lambda m: print(m, file=sys.stderr))
     try:

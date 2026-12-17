@@ -4,12 +4,12 @@ A Linux desktop studio that turns a song into a Commodore 64 SID arrangement, pl
 cycle-exact emulated MOS 6581 / 8580 chips (libresidfp), and exports MP3, WAV, FLAC or MIDI.
 All processing is local. No paid APIs or subscriptions.
 
-**Status: 0.1.0, early.** See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for what is verified.
+**Status: 0.2.0, early.** See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for what is verified.
 
 ## Install (Zorin OS 18 / Ubuntu 24.04, x86-64)
 
     ./packaging/build_deb.sh                 # needs: sudo apt install build-essential
-    sudo apt install ./dist/sid-alchemist_0.1.0_amd64.deb
+    sudo apt install ./dist/sid-alchemist_0.2.0_amd64.deb
 
 Full details and troubleshooting: [docs/INSTALL.md](docs/INSTALL.md).
 

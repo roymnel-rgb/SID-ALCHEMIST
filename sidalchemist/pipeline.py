@@ -37,6 +37,7 @@ class Options:
     mix: MixSettings = field(default_factory=MixSettings)
     overrides: dict = field(default_factory=dict)    # instrument name -> changed parameters
     muted: list = field(default_factory=list)        # "chip:voice"
+    dynamics: bool = True              # thin quiet sections, fill into choruses
 
     @classmethod
     def from_dict(cls, d: dict) -> "Options":
@@ -203,7 +204,8 @@ def render(project: Project, options: Options, report: Reporter | None = None) -
     arr = arrange(project.score, options.mode, options.preset, options.model, options.assignments,
                   use_vocals=options.vocals == "lead" or options.replace_vocals_only,
                   drums=options.drums == "sid" or (options.drums == "original" and not hybrid),
-                  overrides=options.overrides, muted=options.muted)
+                  overrides=options.overrides, muted=options.muted,
+                  dynamics=options.dynamics)
     if options.replace_vocals_only:
         # Only the lead voices play, and only where somebody was singing.
         sung = [(n.start, n.end) for n in project.score.vocal]

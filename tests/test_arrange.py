@@ -99,3 +99,35 @@ def test_arpeggio_cycles_chord_tones_at_50hz():
     freqs = [(t, v) for t, r, v in w if r == 15 and t < 0.2]       # voice 3 freq hi
     assert len({v for _, v in freqs}) == 3
     assert np.median(np.diff([t for t, _ in freqs])) == pytest.approx(0.02, abs=0.006)
+
+
+def test_sections_shape_the_arrangement():
+    from sidalchemist.model import Section
+    sc = score()
+    sc.lead = [Note(t * 0.5, t * 0.5 + 0.4, 72) for t in range(48)]
+    sc.drums = [Hit(t * 0.5, "kick") for t in range(48)]
+    sc.duration = 24.0
+    sc.sections = [Section(0, 8, "intro"), Section(8, 16, "verse"), Section(16, 24, "chorus")]
+
+    def count(arr, a, b):
+        return sum(1 for v in arr.voices for e in v.events
+                   if e.kind in ("note", "arp") and a <= e.start < b)
+
+    shaped = arrange(sc, "extended")
+    flat = arrange(sc, "extended", dynamics=False)
+    assert count(shaped, 1, 7) < count(shaped, 9, 15) < count(shaped, 17, 23)
+    assert count(shaped, 17, 23) == count(flat, 17, 23)          # the chorus is left at full strength
+
+    beat = 60 / sc.tempo
+    fill = lambda arr: [e for v in arr.voices for e in v.events
+                        if e.kind == "snare" and 16 - beat - 0.01 <= e.start < 16]
+    assert len(fill(shaped)) == 4 and not fill(flat)
+
+
+def test_every_mode_keeps_a_melody_and_bass_in_quiet_sections():
+    from sidalchemist.model import Section
+    sc = score()
+    sc.sections = [Section(0, sc.duration, "break")]
+    for mode in ("c64", "dual", "quad", "extended"):
+        roles = {v.lane.role for v in arrange(sc, mode).voices if v.events}
+        assert {"lead", "bass"} <= roles, mode

@@ -140,3 +140,37 @@ def test_tempo_does_not_drift_on_long_songs():
         start = int(i * 60 / 124 * SR_A)
         y[start:start + 400] += click
     assert tempo_and_beats(y)[0] == pytest.approx(124, abs=0.2)
+
+
+def test_overtone_ghosts_are_removed_but_real_octaves_stay():
+    from sidalchemist.model import Note
+    from sidalchemist.transcribe import drop_harmonics
+    real = Note(1.0, 1.5, 72, 1.0, 1.0)
+    ghost = Note(1.01, 1.4, 84, 0.72, 0.55)
+    doubling = Note(1.0, 1.5, 60, 0.95, 0.9)
+    lone = Note(3.0, 3.4, 84, 0.72, 0.55)
+    assert drop_harmonics([real, ghost, lone]) == [real, lone]
+    assert drop_harmonics([real, doubling]) == [real, doubling]
+
+
+def test_sections_follow_loudness_changes_and_uniform_songs_stay_full():
+    import numpy as np
+    import synth
+    from sidalchemist import analysis
+    audio, stems, _ = synth.render(bars=24)
+    bar = 4 * synth.BEAT
+    beats = [i * synth.BEAT for i in range(96)]
+
+    def labels(x):
+        import librosa
+        y = librosa.resample(x, orig_sr=synth.SR, target_sr=analysis.SR_A)
+        return analysis.sections(y, beats, len(y) / analysis.SR_A)
+
+    quiet, loud = int(8 * bar * synth.SR), int(16 * bar * synth.SR)
+    shaped = audio[0].copy()
+    shaped[:quiet] = stems["pad"][0][:quiet]
+    shaped[quiet:loud] *= 0.6
+    found = labels(shaped)
+    assert [s.label for s in found] == ["intro", "verse", "chorus"]
+    assert abs(found[1].start - 8 * bar) < 0.1 and abs(found[2].start - 16 * bar) < 0.1
+    assert {s.label for s in labels(audio[0])} == {"chorus"}

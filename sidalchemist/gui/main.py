@@ -148,7 +148,11 @@ class MainWindow(QMainWindow):
         self.separation = combo([("Separation: auto", "auto"), ("AI (Demucs)", "demucs"), ("Basic split", "hpss")])
         self.replace = QCheckBox("Replace vocals only")
         self.replace.setToolTip("Keep the original backing and swap the singer for a SID voice (needs AI stems)")
-        for w in (self.mode, self.preset, self.model, self.drums, self.vocals, self.separation, self.replace):
+        self.dynamics = QCheckBox("Follow song sections")
+        self.dynamics.setChecked(True)
+        self.dynamics.setToolTip("Thinner intro, verses and breaks; full choruses with a snare fill leading in")
+        for w in (self.mode, self.preset, self.model, self.drums, self.vocals, self.separation, self.replace,
+                  self.dynamics):
             row.addWidget(w)
         row.addStretch()
         layout.addLayout(row)
@@ -351,7 +355,7 @@ class MainWindow(QMainWindow):
                     separation=self.separation.currentData(), vocals=self.vocals.currentData(),
                     drums=self.drums.currentData(), replace_vocals_only=self.replace.isChecked(),
                     assignments=dict(self.assignments), overrides={k: dict(v) for k, v in self.overrides.items()},
-                    muted=sorted(self.muted))
+                    muted=sorted(self.muted), dynamics=self.dynamics.isChecked())
         s = {k: w.value() for k, w in self.mix_sliders.items()}
         chips = sum(k.startswith("gain") for k in s)
         o.mix.master_db, o.mix.loudness = s["master"], s["loudness"]
@@ -366,6 +370,7 @@ class MainWindow(QMainWindow):
                            (self.separation, o.separation), (self.vocals, o.vocals), (self.drums, o.drums)):
             box.setCurrentIndex(max(0, box.findData(value)))
         self.replace.setChecked(o.replace_vocals_only)
+        self.dynamics.setChecked(o.dynamics)
         self.assignments, self.overrides, self.muted = dict(o.assignments), dict(o.overrides), set(o.muted)
         chips = MODES[o.mode]
         self._rebuild_mixer(chips)

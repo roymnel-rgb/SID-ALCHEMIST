@@ -39,7 +39,18 @@ def polyphonic(y: np.ndarray, sr: int, fmin: float = 55.0, fmax: float = 2100.0)
     for start, end, pitch, amp, _bends in events:
         notes.append(Note(float(start), float(end), int(pitch), float(np.clip(0.35 + amp, 0.3, 1.0)),
                           float(np.clip(amp * 1.4, 0, 1))))
-    return sorted(notes, key=lambda n: (n.start, -n.pitch))
+    return drop_harmonics(sorted(notes, key=lambda n: (n.start, -n.pitch)))
+
+
+def drop_harmonics(notes: list[Note]) -> list[Note]:
+    """Remove overtone ghosts: a weak, doubtful note that starts together with a much
+    stronger note a harmonic interval below it. Real octave doublings are about as loud
+    as the note below, so they survive."""
+    def ghost(n: Note) -> bool:
+        return n.confidence < 0.7 and any(
+            n.pitch - m.pitch in (12, 19, 24) and abs(m.start - n.start) < 0.06
+            and n.velocity < 0.85 * m.velocity for m in notes)
+    return [n for n in notes if not ghost(n)]
 
 
 def monophonic(y: np.ndarray, sr: int, fmin: float, fmax: float, min_len: float = 0.07) -> list[Note]:
