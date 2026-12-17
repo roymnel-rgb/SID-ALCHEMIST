@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=SID Alchemist
+GenericName=SID Music Transformation Studio
+Comment=Turn music into Commodore 64 SID arrangements
+Exec=sid-alchemist %f
+Icon=sid-alchemist
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+MimeType=audio/mpeg;audio/flac;audio/x-wav;audio/ogg;audio/mp4;audio/midi;application/x-sidalchemist-project;
+Keywords=C64;SID;chiptune;remix;
+StartupWMClass=sid-alchemist

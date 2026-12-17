@@ -1,0 +1,8 @@
+__pycache__/
+*.so
+dist/
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+*.sidproj

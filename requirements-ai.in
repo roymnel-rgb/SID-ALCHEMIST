@@ -1,0 +1,3 @@
+-c requirements.txt
+torch==2.15.0
+demucs==4.1.0

@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    echo "SID Alchemist: installing Python components (needs internet, one time)..."
+    /usr/bin/sid-alchemist-setup core
+    if [ "${SID_ALCHEMIST_NO_AI:-0}" != 1 ]; then
+        /usr/bin/sid-alchemist-setup ai || {
+            echo "AI stem separation could not be installed. The app works without it."
+            echo "Retry later with: sudo sid-alchemist-setup ai"
+        }
+    fi
+    command -v update-desktop-database >/dev/null && update-desktop-database -q || true
+    command -v update-mime-database >/dev/null && update-mime-database /usr/share/mime || true
+    command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
+fi

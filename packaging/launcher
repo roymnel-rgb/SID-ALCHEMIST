@@ -1,0 +1,11 @@
+#!/bin/sh
+APP=/opt/sid-alchemist
+if [ ! -x "$APP/venv/bin/python" ]; then
+    msg="SID Alchemist is not fully installed. Run: sudo sid-alchemist-setup"
+    echo "$msg" >&2
+    command -v notify-send >/dev/null && notify-send "SID Alchemist" "$msg"
+    exit 1
+fi
+export PATH="$APP/venv/bin:$PATH"
+export PYTHONPATH="$APP/app"
+exec "$APP/venv/bin/python" -P -m MODULE "$@"

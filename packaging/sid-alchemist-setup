@@ -1,0 +1,35 @@
+#!/bin/sh
+# Create or repair the private Python environment in /opt/sid-alchemist.
+#   sudo sid-alchemist-setup                 core + AI stem separation
+#   sudo sid-alchemist-setup core            core only
+#   sudo sid-alchemist-setup ai              (re)install AI stem separation
+#   sudo sid-alchemist-setup update-downloader
+set -e
+APP=/opt/sid-alchemist
+PIP="$APP/venv/bin/python -m pip --disable-pip-version-check --no-cache-dir"
+[ "$(id -u)" = 0 ] || { echo "Please run with sudo." >&2; exit 1; }
+
+core() {
+    [ -x "$APP/venv/bin/python" ] || /usr/bin/python3.12 -m venv "$APP/venv"
+    $PIP install -r "$APP/requirements.txt"
+    $PIP install --no-deps -r "$APP/requirements-nodeps.txt"
+}
+
+ai() {
+    if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
+        echo "NVIDIA GPU found: installing PyTorch with CUDA (several GB)."
+        $PIP install -r "$APP/requirements-ai.txt"
+    else
+        echo "No working NVIDIA driver: installing CPU-only PyTorch."
+        $PIP install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+        $PIP install -c "$APP/requirements.txt" demucs==4.1.0
+    fi
+}
+
+case "${1:-all}" in
+    all)  core; ai ;;
+    core) core ;;
+    ai)   core; ai ;;
+    update-downloader) $PIP install -U yt-dlp yt-dlp-ejs deno ;;
+    *) echo "usage: sid-alchemist-setup [all|core|ai|update-downloader]" >&2; exit 2 ;;
+esac
