@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import engines
+from . import cloud, engines
 from .engines import without_melody
 from . import analysis, transcribe
 from .arrange import Arrangement, arrange
@@ -32,7 +32,7 @@ class Options:
     preset: str | None = None          # None = use the suggestion
     model: int | None = None           # None = preset default
     separation: str = "auto"           # auto | demucs | hpss
-    engine: str = "auto"               # auto = best installed | best = require them | basic
+    engine: str = "auto"               # auto | best = require them | cloud = private HF Space | basic
     vocals: str = "lead"               # lead = transcribe into a SID voice | remove
     drums: str = "sid"                 # sid | original (hybrid) | none
     replace_vocals_only: bool = False  # keep the original backing, swap the singer for SID
@@ -118,8 +118,13 @@ def analyse(path: str | Path, options: Options, report: Reporter | None = None) 
         raise ValueError("The audio is shorter than two seconds.")
 
     warnings: list[str] = []
-    sheet, parts = _run_engines(audio, options, report, warnings)
-    stems = _stems(audio, options, report, warnings, need_transcription=not (sheet and parts))
+    cloud_vocals = None
+    if options.engine == "cloud":
+        sheet, parts, cloud_vocals = _run_cloud(audio, report, warnings)
+    else:
+        sheet, parts = _run_engines(audio, options, report, warnings)
+    stems = _stems(audio, options, report, warnings, need_transcription=not (sheet and parts),
+                   vocals=cloud_vocals)
     ai = "vocals" in stems
 
     report(0.55, "Analysing tempo, key and structure")
@@ -207,13 +212,31 @@ def _run_engines(audio, options: Options, report: Reporter, warnings: list[str])
     return tuple(results)
 
 
-def _stems(audio, options: Options, report: Reporter, warnings: list[str], need_transcription: bool):
+def _run_cloud(audio, report: Reporter, warnings: list[str]):
+    """(lead sheet, instrument parts, vocal stem) from the cloud; None for whatever failed."""
+    report(0.05, "Running the models in the cloud")
+    try:
+        result, vocals = cloud.run(audio, log=report.log, cancel=report.check)
+    except Cancelled:
+        raise
+    except Exception as exc:
+        first = (str(exc).strip().splitlines() or [type(exc).__name__])[0][:300]
+        warnings.append(f"The cloud engines could not run, so the built-in methods were used: {first}")
+        return None, None, None
+    for name, error in result.get("errors", {}).items():
+        warnings.append(f"{name} could not run in the cloud: {error}")
+    sheet = engines.parse_lead_sheet(result["labs"]) if result.get("labs") else None
+    parts = engines.parts_from_dict(result["parts"]) if result.get("parts") else None
+    return sheet, parts, vocals
+
+
+def _stems(audio, options: Options, report: Reporter, warnings: list[str], need_transcription: bool,
+           vocals=None):
     stems: dict[str, np.ndarray] = {}
     use_demucs = options.separation in ("auto", "demucs") and demucs_available()
     if options.separation == "demucs" and not use_demucs:
         raise RuntimeError("Demucs is not installed. Run: sudo sid-alchemist-setup-ai")
-    vocals = None
-    if options.engine != "basic" and options.separation != "hpss" and engines.available()["roformer"]:
+    if options.engine not in ("basic", "cloud") and options.separation != "hpss" and engines.available()["roformer"]:
         report(0.42, "Isolating vocals")
         try:
             vocals = engines.separate_vocals(audio, progress=lambda f: report(0.42 + 0.06 * f, "Isolating vocals"),

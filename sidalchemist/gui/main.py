@@ -169,8 +169,10 @@ class MainWindow(QMainWindow):
         self.bpm.setSuffix(" BPM")
         self.bpm.setToolTip("Set this only if quantizing sounds wrong because the detected tempo is off")
         self.engine = combo([("Engines: best available", "auto"), ("Require the best engines", "best"),
+                             ("Cloud (uploads the song)", "cloud"),
                              ("Built-in only (fast)", "basic")])
-        self.engine.setToolTip("SheetSage2, MuScriptor and Mel-Band RoFormer; used at the next import")
+        self.engine.setToolTip("SheetSage2, MuScriptor and Mel-Band RoFormer; used at the next import.\n"
+                               "Cloud uploads the song to your private Hugging Face Space.")
         for w in (self.engine, self.smooth, self.quantize, self.bpm):
             row.addWidget(w)
         row.addStretch()

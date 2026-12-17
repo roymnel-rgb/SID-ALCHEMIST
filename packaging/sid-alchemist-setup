@@ -39,7 +39,7 @@ ai() {
 best() {
     $PIP install -r "$APP/requirements-best.txt"
     $PIP install --no-deps BS-RoFormer==0.3.10
-    "$APP/venv/bin/python" -c "import torch, torchaudio, transformers, muscriptor, beat_this.inference, bs_roformer" \
+    "$APP/venv/bin/python" -c "import torch, torchaudio, transformers, muscriptor, beat_this.inference, bs_roformer, gradio_client" \
         || { echo "The engines installed but do not load; see the error above." >&2; return 1; }
 }
 

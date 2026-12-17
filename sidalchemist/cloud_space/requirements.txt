@@ -1,0 +1,13 @@
+muscriptor==0.4.0
+transformers>=5.0,<6
+beartype
+rotary-embedding-torch
+BS-RoFormer==0.3.10
+torchaudio
+librosa
+soundfile
+soxr
+scipy
+pretty_midi
+mido
+mir_eval

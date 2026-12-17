@@ -1,4 +1,4 @@
-# Development status: 0.4.1 (2026-12-16)
+# Development status: 0.5.0 (2026-12-16)
 
 ## Verified (automated tests, or an install on clean-ish Ubuntu 24.04)
 * File → analysis → arrangement → emulated SID → MP3 320k / WAV 24-bit / FLAC / MIDI.
@@ -52,6 +52,10 @@ accuracy, speed, GPU memory use. `python scripts/gpu_check.py` checks all of the
 The installer paired CPU-only PyTorch with the CUDA build of torchaudio, which cannot load, so
 SheetSage2 never ran and MuScriptor downloaded nothing. 0.4.1 installs matching builds, adds
 `sid-alchemist-cli --check`, and shows a dialog when an engine fails. Not yet confirmed on that laptop.
+
+## Cloud engines (0.5.0)
+Client and Space tested together locally with stand-in models. Not yet run on Hugging Face:
+ZeroGPU compatibility, time per song and songs per day are unmeasured.
 
 ## Known limitations
 * Melody extraction from the full mix is the weakest stage without AI stems.

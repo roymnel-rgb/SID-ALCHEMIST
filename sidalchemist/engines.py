@@ -11,7 +11,7 @@ from __future__ import annotations
 import gc
 import importlib
 import importlib.util
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
@@ -242,6 +242,15 @@ def parse_parts(events) -> Parts:
         notes.sort(key=lambda n: (n.start, -n.pitch))
     parts.drums.sort(key=lambda h: h.time)
     return parts
+
+
+def parts_to_dict(parts: Parts) -> dict:
+    return asdict(parts)
+
+
+def parts_from_dict(data: dict) -> Parts:
+    return Parts(*([Note(**n) for n in data[k]] for k in ("voice", "bass", "other")),
+                 [Hit(**h) for h in data["drums"]])
 
 
 def instrument_parts(audio: np.ndarray, progress=None, cancel=None, log=None) -> Parts:

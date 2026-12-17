@@ -29,8 +29,8 @@ def main(argv=None) -> int:
     ap.add_argument("--smooth", action="store_true", help="remove pitch bends, vibrato and glides")
     ap.add_argument("--quantize", choices=("off", "1/8", "1/8 triplets", "1/16"), default="off")
     ap.add_argument("--bpm", type=float, help="tempo of the quantize grid, if the detected one is wrong")
-    ap.add_argument("--engine", choices=("auto", "best", "basic"), default="auto",
-                    help="best = require SheetSage2 and MuScriptor; basic = built-in methods only")
+    ap.add_argument("--engine", choices=("auto", "best", "cloud", "basic"), default="auto",
+                    help="best = require SheetSage2 and MuScriptor; cloud = run on your private Hugging Face Space; basic = built-in methods only")
     ap.add_argument("--drums", choices=("sid", "original", "none"), default="sid")
     ap.add_argument("--replace-vocals-only", action="store_true")
     ap.add_argument("--project", help="also save the editable project (.sidproj)")
