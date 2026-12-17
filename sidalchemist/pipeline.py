@@ -7,6 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import engines
+from .engines import without_melody
 from . import analysis, transcribe
 from .arrange import Arrangement, arrange
 from .audio import AUDIO_EXT, SR, decode, encode
@@ -30,6 +32,7 @@ class Options:
     preset: str | None = None          # None = use the suggestion
     model: int | None = None           # None = preset default
     separation: str = "auto"           # auto | demucs | hpss
+    engine: str = "auto"               # auto = best installed | best = require them | basic
     vocals: str = "lead"               # lead = transcribe into a SID voice | remove
     drums: str = "sid"                 # sid | original (hybrid) | none
     replace_vocals_only: bool = False  # keep the original backing, swap the singer for SID
@@ -115,61 +118,51 @@ def analyse(path: str | Path, options: Options, report: Reporter | None = None) 
         raise ValueError("The audio is shorter than two seconds.")
 
     warnings: list[str] = []
-    stems: dict[str, np.ndarray] = {}
-    use_demucs = options.separation in ("auto", "demucs") and demucs_available()
-    if options.separation == "demucs" and not use_demucs:
-        raise RuntimeError("Demucs is not installed. Run: sudo sid-alchemist-setup-ai")
-    if use_demucs:
-        report(0.05, "Separating stems (AI)")
-        try:
-            stems = separate_demucs(audio, progress=lambda f: report(0.05 + 0.4 * f, "Separating stems (AI)"),
-                                    cancel=report.check, log=report.log)
-        except Cancelled:
-            raise
-        except Exception as exc:
-            if options.separation == "demucs":
-                raise
-            warnings.append(f"AI separation failed, using the basic split instead: {exc}")
-    if not stems:
-        report(0.1, "Splitting harmonic and percussive sound")
-        stems = separate_hpss(audio)
-        warnings.append("No AI stem separation: vocals cannot be isolated or removed, and bass, melody "
-                        "and drums are estimated from the full mix. Expect lower accuracy.")
+    sheet, parts = _run_engines(audio, options, report, warnings)
+    stems = _stems(audio, options, report, warnings, need_transcription=not (sheet and parts))
     ai = "vocals" in stems
 
-    report(0.48, "Analysing tempo, key and structure")
+    report(0.55, "Analysing tempo, key and structure")
     full = _mono22(audio)
-    drum_audio = _mono22(stems["drums"])
-    harmonic = _mono22(stems["bass"] + stems["other"]) if ai else _mono22(stems["harmonic"])
-    tempo, beats = analysis.tempo_and_beats(full)
-    c = analysis.chroma(harmonic)
-    chords = analysis.chords_from_chroma(c, beats, duration)
-    key, key_conf = analysis.key_of(c.mean(axis=1), chords)
-    secs = analysis.sections(full, beats, duration)
-    drums = analysis.drum_hits(drum_audio, separated=ai)
-    genre, genre_conf = analysis.suggest_genre(tempo, key, drums, beats)
-
-    report(0.58, "Transcribing melody")
-    vocal = []
-    if ai:
-        other = _mono22(stems["other"])
-        lead, harmony = transcribe.melody_from(transcribe.polyphonic(other, analysis.SR_A, fmin=110))
-        report(0.68, "Transcribing bass")
-        bass = transcribe.monophonic(_mono22(stems["bass"]), analysis.SR_A, 32.7, 330)
-        vox = _mono22(stems["vocals"])
-        # Skip pitch tracking when the vocal stem holds only separation bleed.
-        if np.sqrt(np.mean(vox ** 2)) > 0.08 * np.sqrt(np.mean(full ** 2)):
-            report(0.74, "Transcribing vocal melody")
-            vocal = transcribe.monophonic(vox, analysis.SR_A, 80, 1100, min_len=0.09)
+    if sheet and len(sheet.beats) >= 8:
+        beats = sheet.beats
+        tempo = 60.0 / float(np.polyfit(np.arange(len(beats)), beats, 1)[0])
     else:
-        notes = transcribe.polyphonic(harmonic, analysis.SR_A, fmin=41)
-        upper = [n for n in notes if n.pitch >= 52]
-        lead, harmony = transcribe.melody_from(upper)
-        report(0.68, "Transcribing bass")
-        import librosa
-        from scipy.signal import butter, sosfiltfilt
-        low = sosfiltfilt(butter(6, 260, fs=analysis.SR_A, output="sos"), librosa.to_mono(harmonic))
-        bass = transcribe.monophonic(low.astype(np.float32), analysis.SR_A, 32.7, 262)
+        tempo, beats = analysis.tempo_and_beats(full)
+
+    vocal, lead, bass, harmony, drums = [], [], [], [], []
+    chords, secs, key, key_conf = [], [], "", 0.0
+    if sheet:
+        chords, secs, key = sheet.chords, sheet.sections, sheet.key
+        vocal, lead = sheet.vocal, sheet.instrumental
+        key_conf = 1.0 if key else 0.0
+    if parts:
+        bass, drums, harmony = parts.bass, parts.drums, without_melody(parts.other, vocal + lead)
+
+    if not (sheet and parts):                     # fill the gaps with the built-in methods
+        harmonic = _mono22(stems["bass"] + stems["other"]) if ai else _mono22(stems["harmonic"])
+        c = analysis.chroma(harmonic)
+        if not chords:
+            chords = analysis.chords_from_chroma(c, beats, duration)
+        if not key:
+            key, key_conf = analysis.key_of(c.mean(axis=1), chords)
+        if not parts:
+            drums = analysis.drum_hits(_mono22(stems["drums"]), separated=ai)
+        report(0.6, "Transcribing")
+        b_lead, b_vocal, b_bass, b_harmony = _basic_notes(stems, full, ai)
+        if not sheet:
+            if parts:
+                vocal = parts.voice
+                lead, b_harmony = transcribe.melody_from(parts.other)
+            else:
+                lead, vocal = b_lead, b_vocal
+        if not parts:
+            bass, harmony = b_bass, b_harmony
+        else:
+            harmony = harmony or b_harmony
+    if not secs:
+        secs = analysis.sections(full, beats, duration)
+    genre, genre_conf = analysis.suggest_genre(tempo, key, drums, beats)
 
     score = Score(path.stem, duration, tempo, key, key_conf, genre, genre_conf, beats, chords, secs,
                   lead, vocal, bass, harmony, drums, warnings)
@@ -183,6 +176,100 @@ def analyse(path: str | Path, options: Options, report: Reporter | None = None) 
     if key_conf < 0.4:
         score.warnings.append(f"Key estimate ({key}) is uncertain.")
     return Project(str(path), score, audio, stems)
+
+
+def _run_engines(audio, options: Options, report: Reporter, warnings: list[str]):
+    """SheetSage2 and MuScriptor results, or None for whichever cannot run."""
+    if options.engine == "basic":
+        return None, None
+    have = engines.available()
+    jobs = (("sheetsage", "SheetSage2", 0.05, lambda: engines.lead_sheet(audio, log=report.log)),
+            ("muscriptor", "MuScriptor", 0.2, lambda: engines.instrument_parts(
+                audio, progress=lambda f: report(0.2 + 0.2 * f, "Transcribing instruments"),
+                cancel=report.check, log=report.log)))
+    results = []
+    for key, name, at, run in jobs:
+        result = None
+        if have[key]:
+            report(at, f"Transcribing with {name}")
+            try:
+                result = run()
+            except Cancelled:
+                raise
+            except Exception as exc:
+                if options.engine == "best":
+                    raise RuntimeError(f"{name} failed: {exc}") from exc
+                warnings.append(f"{name} could not run, so the built-in method was used instead: "
+                                f"{str(exc).splitlines()[0][:300]}")
+        elif options.engine == "best":
+            raise RuntimeError(f"{name} is not installed. Run: sudo sid-alchemist-setup best")
+        results.append(result)
+    return tuple(results)
+
+
+def _stems(audio, options: Options, report: Reporter, warnings: list[str], need_transcription: bool):
+    stems: dict[str, np.ndarray] = {}
+    use_demucs = options.separation in ("auto", "demucs") and demucs_available()
+    if options.separation == "demucs" and not use_demucs:
+        raise RuntimeError("Demucs is not installed. Run: sudo sid-alchemist-setup-ai")
+    vocals = None
+    if options.engine != "basic" and options.separation != "hpss" and engines.available()["roformer"]:
+        report(0.42, "Isolating vocals")
+        try:
+            vocals = engines.separate_vocals(audio, progress=lambda f: report(0.42 + 0.06 * f, "Isolating vocals"),
+                                             cancel=report.check, log=report.log)
+        except Cancelled:
+            raise
+        except Exception as exc:
+            warnings.append(f"Mel-Band RoFormer could not run: {str(exc).splitlines()[0][:300]}")
+    backing = audio if vocals is None else audio - vocals
+    if use_demucs:
+        report(0.48, "Separating stems (AI)")
+        try:
+            stems = separate_demucs(backing, progress=lambda f: report(0.48 + 0.06 * f, "Separating stems (AI)"),
+                                    cancel=report.check, log=report.log)
+        except Cancelled:
+            raise
+        except Exception as exc:
+            if options.separation == "demucs":
+                raise
+            warnings.append(f"AI separation failed, using the basic split instead: {exc}")
+    if vocals is not None:
+        if stems:
+            stems["other"] = stems["other"] + stems["vocals"]        # what Demucs still heard as voice
+        else:
+            split = separate_hpss(backing)
+            stems = {"drums": split["drums"], "other": split["harmonic"], "bass": np.zeros_like(audio)}
+        stems["vocals"] = vocals
+    if not stems:
+        report(0.1, "Splitting harmonic and percussive sound")
+        stems = separate_hpss(audio)
+        if need_transcription:
+            warnings.append("No AI stem separation: vocals cannot be isolated or removed, and bass, melody "
+                            "and drums are estimated from the full mix. Expect lower accuracy.")
+    return stems
+
+
+def _basic_notes(stems, full, ai: bool):
+    """(lead, vocal, bass, harmony) from Basic Pitch and pYIN."""
+    vocal = []
+    if ai:
+        other = _mono22(stems["other"])
+        lead, harmony = transcribe.melody_from(transcribe.polyphonic(other, analysis.SR_A, fmin=110))
+        bass = transcribe.monophonic(_mono22(stems["bass"]), analysis.SR_A, 32.7, 330)
+        vox = _mono22(stems["vocals"])
+        # Skip pitch tracking when the vocal stem holds only separation bleed.
+        if np.sqrt(np.mean(vox ** 2)) > 0.08 * np.sqrt(np.mean(full ** 2)):
+            vocal = transcribe.monophonic(vox, analysis.SR_A, 80, 1100, min_len=0.09)
+    else:
+        import librosa
+        from scipy.signal import butter, sosfiltfilt
+        harmonic = _mono22(stems["harmonic"])
+        notes = transcribe.polyphonic(harmonic, analysis.SR_A, fmin=41)
+        lead, harmony = transcribe.melody_from([n for n in notes if n.pitch >= 52])
+        low = sosfiltfilt(butter(6, 260, fs=analysis.SR_A, output="sos"), librosa.to_mono(harmonic))
+        bass = transcribe.monophonic(low.astype(np.float32), analysis.SR_A, 32.7, 262)
+    return lead, vocal, bass, harmony
 
 
 def render(project: Project, options: Options, report: Reporter | None = None) -> Project:

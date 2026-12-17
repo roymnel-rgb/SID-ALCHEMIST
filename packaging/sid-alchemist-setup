@@ -1,8 +1,9 @@
 #!/bin/sh
 # Create or repair the private Python environment in /opt/sid-alchemist.
-#   sudo sid-alchemist-setup                 core + AI stem separation
+#   sudo sid-alchemist-setup                 core + all AI engines
 #   sudo sid-alchemist-setup core            core only
 #   sudo sid-alchemist-setup ai              (re)install AI stem separation
+#   sudo sid-alchemist-setup best            (re)install SheetSage2, MuScriptor, RoFormer
 #   sudo sid-alchemist-setup update-downloader
 set -e
 APP=/opt/sid-alchemist
@@ -26,10 +27,16 @@ ai() {
     fi
 }
 
+best() {
+    $PIP install -r "$APP/requirements-best.txt"
+    $PIP install --no-deps BS-RoFormer==0.3.10
+}
+
 case "${1:-all}" in
-    all)  core; ai ;;
+    all)  core; ai; best ;;
     core) core ;;
     ai)   core; ai ;;
+    best) core; ai; best ;;
     update-downloader) $PIP install -U yt-dlp yt-dlp-ejs deno ;;
-    *) echo "usage: sid-alchemist-setup [all|core|ai|update-downloader]" >&2; exit 2 ;;
+    *) echo "usage: sid-alchemist-setup [all|core|ai|best|update-downloader]" >&2; exit 2 ;;
 esac

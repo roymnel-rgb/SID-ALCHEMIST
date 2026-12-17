@@ -12,7 +12,7 @@ mkdir -p "$APP/app" "$STAGE/DEBIAN" "$STAGE/usr/bin" "$STAGE/usr/share/applicati
     "$STAGE/usr/share/doc/sid-alchemist"
 cp -r sidalchemist "$APP/app/"
 find "$APP/app" -name __pycache__ -type d -prune -exec rm -rf {} +
-cp requirements.txt requirements-ai.txt requirements-nodeps.txt "$APP/"
+cp requirements.txt requirements-ai.txt requirements-best.txt requirements-nodeps.txt "$APP/"
 cp packaging/sid-alchemist-setup "$STAGE/usr/bin/"
 sed 's/MODULE/sidalchemist.gui.main/' packaging/launcher > "$STAGE/usr/bin/sid-alchemist"
 sed 's/MODULE/sidalchemist.cli/' packaging/launcher > "$STAGE/usr/bin/sid-alchemist-cli"

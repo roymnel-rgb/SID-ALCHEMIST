@@ -168,7 +168,10 @@ class MainWindow(QMainWindow):
         self.bpm.setSpecialValueText("Grid tempo: auto")
         self.bpm.setSuffix(" BPM")
         self.bpm.setToolTip("Set this only if quantizing sounds wrong because the detected tempo is off")
-        for w in (self.smooth, self.quantize, self.bpm):
+        self.engine = combo([("Engines: best available", "auto"), ("Require the best engines", "best"),
+                             ("Built-in only (fast)", "basic")])
+        self.engine.setToolTip("SheetSage2, MuScriptor and Mel-Band RoFormer; used at the next import")
+        for w in (self.engine, self.smooth, self.quantize, self.bpm):
             row.addWidget(w)
         row.addStretch()
         layout.addLayout(row)
@@ -372,7 +375,7 @@ class MainWindow(QMainWindow):
                     drums=self.drums.currentData(), replace_vocals_only=self.replace.isChecked(),
                     assignments=dict(self.assignments), overrides={k: dict(v) for k, v in self.overrides.items()},
                     muted=sorted(self.muted), dynamics=self.dynamics.isChecked(),
-                    smooth=self.smooth.isChecked(), quantize=self.quantize.currentData(),
+                    smooth=self.smooth.isChecked(), engine=self.engine.currentData(), quantize=self.quantize.currentData(),
                     bpm=self.bpm.value() or None)
         s = {k: w.value() for k, w in self.mix_sliders.items()}
         chips = sum(k.startswith("gain") for k in s)
@@ -390,6 +393,7 @@ class MainWindow(QMainWindow):
         self.replace.setChecked(o.replace_vocals_only)
         self.dynamics.setChecked(o.dynamics)
         self.smooth.setChecked(o.smooth)
+        self.engine.setCurrentIndex(max(0, self.engine.findData(o.engine)))
         self.quantize.setCurrentIndex(max(0, self.quantize.findData(o.quantize)))
         self.bpm.setValue(o.bpm or 0)
         self.assignments, self.overrides, self.muted = dict(o.assignments), dict(o.overrides), set(o.muted)

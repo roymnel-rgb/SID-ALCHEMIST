@@ -8,6 +8,10 @@ if [ "$1" = configure ]; then
             echo "AI stem separation could not be installed. The app works without it."
             echo "Retry later with: sudo sid-alchemist-setup ai"
         }
+        /usr/bin/sid-alchemist-setup best || {
+            echo "The higher-accuracy engines could not be installed; the built-in ones will be used."
+            echo "Retry later with: sudo sid-alchemist-setup best"
+        }
     fi
     command -v update-desktop-database >/dev/null && update-desktop-database -q || true
     command -v update-mime-database >/dev/null && update-mime-database /usr/share/mime || true

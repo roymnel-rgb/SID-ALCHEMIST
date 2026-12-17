@@ -1,0 +1,5 @@
+-c requirements.txt
+muscriptor==0.4.0
+transformers>=5.0,<6
+beartype
+rotary-embedding-torch

@@ -174,3 +174,56 @@ def test_sections_follow_loudness_changes_and_uniform_songs_stay_full():
     assert [s.label for s in found] == ["intro", "verse", "chorus"]
     assert abs(found[1].start - 8 * bar) < 0.1 and abs(found[2].start - 16 * bar) < 0.1
     assert {s.label for s in labels(audio[0])} == {"chorus"}
+
+
+def test_engine_outputs_are_read_correctly():
+    from sidalchemist import engines
+    from sidalchemist.model import Note
+    sheet = engines.parse_lead_sheet({
+        "melody_vocal": "1.0\t1.5\t69\n",
+        "chord": "0.0\t2.0\tBb:min7/5\n2.0\t4.0\tN\n4.0\t6.0\tF#:hdim7\n6.0\t8.0\tC\n",
+        "structure": "0\t4\tintro\n4\t8\tchorus\n8\t12\tbridge\n12\t16\tpre-chorus\n",
+        "beat": "0.5\t1\t4\t4\n1.0\t2\t4\t4\n",
+        "key": "0\t2\tC:major\n2\t16\tEb:minor\n",
+    })
+    assert sheet.vocal == [Note(1.0, 1.5, 69, 0.85, 1.0)] and sheet.instrumental == []
+    assert [(c.root, c.quality) for c in sheet.chords] == [(10, "min"), (6, "dim"), (0, "maj")]
+    assert [(s.label, s.start, s.end) for s in sheet.sections] == [
+        ("intro", 0, 4), ("chorus", 4, 12), ("verse", 12, 16)]
+    assert sheet.beats == [0.5, 1.0] and sheet.key == "Eb minor"
+
+    parts = engines.parse_parts([("electric_bass", 40, 1.0, 1.5), ("bassoon", 50, 0.0, 1.0),
+                                 ("voice", 67, 0.5, 0.9), ("drums", 36, 0.0, 0.1), ("drums", 42, 0.25, 0.3)])
+    assert [n.pitch for n in parts.bass] == [40] and [n.pitch for n in parts.voice] == [67]
+    assert [n.pitch for n in parts.other] == [50] and [h.kind for h in parts.drums] == ["kick", "hat"]
+    assert engines.without_melody([Note(1.0, 2, 57), Note(1.0, 2, 60)], [Note(1.02, 2, 69)]) == [Note(1.0, 2, 60)]
+
+
+def test_pipeline_uses_the_engines_when_present(tmp_path, monkeypatch):
+    import soundfile as sf
+    import synth
+    from sidalchemist import engines
+    from sidalchemist.model import Chord, Hit, Note, Section
+    from sidalchemist.pipeline import Options, analyse
+    audio, _, gt = synth.render(bars=4)
+    path = tmp_path / "s.wav"
+    sf.write(path, audio.T, synth.SR)
+    beat = synth.BEAT
+    monkeypatch.setattr(engines, "available", lambda: {"sheetsage": True, "muscriptor": True, "roformer": False})
+    monkeypatch.setattr(engines, "lead_sheet", lambda a, **k: engines.LeadSheet(
+        vocal=[Note(0, 1, 76)], chords=[Chord(0, 8, 9, "min")], sections=[Section(0, 8, "verse")],
+        beats=[i * beat for i in range(16)], key="A minor"))
+    monkeypatch.setattr(engines, "instrument_parts", lambda a, **k: engines.Parts(
+        bass=[Note(0, 1, 33)], other=[Note(0, 1, 60)], drums=[Hit(0, "kick")]))
+    s = analyse(path, Options(separation="hpss")).score
+    assert abs(s.tempo - 124) < 0.1 and s.key == "A minor"
+    assert [n.pitch for n in s.vocal] == [76] and [n.pitch for n in s.bass] == [33]
+    assert [n.pitch for n in s.harmony] == [60] and [h.kind for h in s.drums] == ["kick"]
+
+    def broken(a, **k):
+        raise OSError("gated repo")
+    monkeypatch.setattr(engines, "instrument_parts", broken)
+    s = analyse(path, Options(separation="hpss")).score
+    assert s.bass and any("MuScriptor could not run" in w for w in s.warnings)
+    with pytest.raises(RuntimeError, match="MuScriptor failed"):
+        analyse(path, Options(separation="hpss", engine="best"))
