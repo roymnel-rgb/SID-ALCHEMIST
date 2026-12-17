@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBo
                                QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSlider,
                                QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
+from ..cleanup import GRIDS
 from .. import __version__
 from ..arrange import MODE_LABELS, MODES, PANS
 from ..audio import AUDIO_EXT
@@ -153,6 +154,21 @@ class MainWindow(QMainWindow):
         self.dynamics.setToolTip("Thinner intro, verses and breaks; full choruses with a snare fill leading in")
         for w in (self.mode, self.preset, self.model, self.drums, self.vocals, self.separation, self.replace,
                   self.dynamics):
+            row.addWidget(w)
+        row.addStretch()
+        layout.addLayout(row)
+
+        row = QHBoxLayout()
+        self.smooth = QCheckBox("Smooth pitch bends")
+        self.smooth.setToolTip("Flatten slides and scoops in the notes, and switch off instrument vibrato and glide")
+        self.quantize = combo([("Quantize: off" if g == "off" else f"Quantize: {g}", g) for g in GRIDS])
+        self.bpm = QDoubleSpinBox()
+        self.bpm.setRange(0, 250)
+        self.bpm.setDecimals(1)
+        self.bpm.setSpecialValueText("Grid tempo: auto")
+        self.bpm.setSuffix(" BPM")
+        self.bpm.setToolTip("Set this only if quantizing sounds wrong because the detected tempo is off")
+        for w in (self.smooth, self.quantize, self.bpm):
             row.addWidget(w)
         row.addStretch()
         layout.addLayout(row)
@@ -355,7 +371,9 @@ class MainWindow(QMainWindow):
                     separation=self.separation.currentData(), vocals=self.vocals.currentData(),
                     drums=self.drums.currentData(), replace_vocals_only=self.replace.isChecked(),
                     assignments=dict(self.assignments), overrides={k: dict(v) for k, v in self.overrides.items()},
-                    muted=sorted(self.muted), dynamics=self.dynamics.isChecked())
+                    muted=sorted(self.muted), dynamics=self.dynamics.isChecked(),
+                    smooth=self.smooth.isChecked(), quantize=self.quantize.currentData(),
+                    bpm=self.bpm.value() or None)
         s = {k: w.value() for k, w in self.mix_sliders.items()}
         chips = sum(k.startswith("gain") for k in s)
         o.mix.master_db, o.mix.loudness = s["master"], s["loudness"]
@@ -371,6 +389,9 @@ class MainWindow(QMainWindow):
             box.setCurrentIndex(max(0, box.findData(value)))
         self.replace.setChecked(o.replace_vocals_only)
         self.dynamics.setChecked(o.dynamics)
+        self.smooth.setChecked(o.smooth)
+        self.quantize.setCurrentIndex(max(0, self.quantize.findData(o.quantize)))
+        self.bpm.setValue(o.bpm or 0)
         self.assignments, self.overrides, self.muted = dict(o.assignments), dict(o.overrides), set(o.muted)
         chips = MODES[o.mode]
         self._rebuild_mixer(chips)

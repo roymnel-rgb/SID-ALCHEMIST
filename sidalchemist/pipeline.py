@@ -38,6 +38,9 @@ class Options:
     overrides: dict = field(default_factory=dict)    # instrument name -> changed parameters
     muted: list = field(default_factory=list)        # "chip:voice"
     dynamics: bool = True              # thin quiet sections, fill into choruses
+    smooth: bool = False               # flatten slides, scoops, vibrato and glide
+    quantize: str = "off"              # off | 1/8 | 1/8 triplets | 1/16
+    bpm: float | None = None           # override the detected tempo of the quantize grid
 
     @classmethod
     def from_dict(cls, d: dict) -> "Options":
@@ -205,7 +208,8 @@ def render(project: Project, options: Options, report: Reporter | None = None) -
                   use_vocals=options.vocals == "lead" or options.replace_vocals_only,
                   drums=options.drums == "sid" or (options.drums == "original" and not hybrid),
                   overrides=options.overrides, muted=options.muted,
-                  dynamics=options.dynamics)
+                  dynamics=options.dynamics, smooth=options.smooth,
+                  quantize=options.quantize, bpm=options.bpm)
     if options.replace_vocals_only:
         # Only the lead voices play, and only where somebody was singing.
         sung = [(n.start, n.end) for n in project.score.vocal]

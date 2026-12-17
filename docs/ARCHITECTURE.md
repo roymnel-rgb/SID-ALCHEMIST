@@ -11,6 +11,7 @@
 | `model.py` | `Score`, notes, chords, hits, with per-note confidence. The contract between stages. |
 | `sources/` | One `SourceAdapter` per provider. The engine never sees where audio came from. |
 | `separate.py`, `hardware.py` | Stem separation; device and segment size from free VRAM; CPU fallback. |
+| `cleanup.py` | Optional pitch-bend smoothing and beat-grid quantizing, applied to a copy at arrange time. |
 | `analysis.py` | Tempo, beats, key, chords, sections, drum onsets, preset suggestion. |
 | `transcribe.py` | Basic Pitch (ONNX) for polyphony, pYIN for bass and vocals. |
 | `arrange.py` | Voice allocation: a table of *lanes* per SID mode; drum/note voice sharing; ring/sync donors; thins added layers in quiet sections and adds chorus fills. |

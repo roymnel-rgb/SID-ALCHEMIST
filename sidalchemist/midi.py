@@ -8,6 +8,7 @@ import pretty_midi
 
 from .analysis import key_of, suggest_genre
 from .arrange import Arrangement
+from .cleanup import fit_grid
 from .model import Chord, Hit, Note, Score, Section
 
 DRUM_MAP = {"kick": 36, "snare": 38, "hat": 42}
@@ -95,6 +96,11 @@ def import_midi(path: str | Path) -> Score:
     _, tempi = pm.get_tempo_changes()
     tempo = float(tempi[0]) if len(tempi) else 120.0
     every = lead + harmony + bass
+    # Transcription tools write a placeholder 120 BPM; then the notes say more than the header.
+    if len(tempi) <= 1 and abs(tempo - 120.0) < 0.01:
+        fitted = fit_grid([n.start for n in every], duration)
+        if fitted:
+            beats, tempo = fitted, 60.0 / (fitted[1] - fitted[0])
     profile = np.zeros(12)
     for n in every:
         profile[n.pitch % 12] += n.end - n.start

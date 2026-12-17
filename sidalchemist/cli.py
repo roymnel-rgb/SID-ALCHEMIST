@@ -25,6 +25,9 @@ def main(argv=None) -> int:
     ap.add_argument("--separation", choices=("auto", "demucs", "hpss"), default="auto")
     ap.add_argument("--vocals", choices=("lead", "remove"), default="lead")
     ap.add_argument("--flat", action="store_true", help="same arrangement throughout (ignore song sections)")
+    ap.add_argument("--smooth", action="store_true", help="remove pitch bends, vibrato and glides")
+    ap.add_argument("--quantize", choices=("off", "1/8", "1/8 triplets", "1/16"), default="off")
+    ap.add_argument("--bpm", type=float, help="tempo of the quantize grid, if the detected one is wrong")
     ap.add_argument("--drums", choices=("sid", "original", "none"), default="sid")
     ap.add_argument("--replace-vocals-only", action="store_true")
     ap.add_argument("--project", help="also save the editable project (.sidproj)")
@@ -43,7 +46,8 @@ def main(argv=None) -> int:
 
     opts = Options(mode=a.mode, preset=a.preset, model=a.model, separation=a.separation, vocals=a.vocals,
                    drums=a.drums, replace_vocals_only=a.replace_vocals_only,
-                   dynamics=not a.flat)
+                   dynamics=not a.flat,
+                   smooth=a.smooth, quantize=a.quantize, bpm=a.bpm)
     rep = Reporter(on_progress=lambda f, s: print(f"[{f * 100:5.1f}%] {s}", file=sys.stderr),
                    on_log=lambda m: print(m, file=sys.stderr))
     try:

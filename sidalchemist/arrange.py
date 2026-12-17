@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 
+from .cleanup import clean
 from .instruments import PRESETS, Instrument, Preset, library_with
 from .model import Hit, Note, Score
 
@@ -277,9 +278,11 @@ def _merge_drums(events: list[Event], score: Score, kinds: tuple) -> list[Event]
 def arrange(score: Score, mode: str = "dual", preset: str | None = None, model: int | None = None,
             assignments: dict[str, str] | None = None, use_vocals: bool = True,
             drums: bool = True, overrides: dict | None = None, muted: tuple | list = (),
-            dynamics: bool = True) -> Arrangement:
+            dynamics: bool = True, smooth: bool = False, quantize: str = "off",
+            bpm: float | None = None) -> Arrangement:
     """assignments maps a role (or "chip:voice") to an instrument name from the library."""
     p = PRESETS[preset or score.genre]
+    score = clean(score, smooth, quantize, bpm)
     assignments = assignments or {}
     lib = library_with(overrides)
     voices: list[Voice] = []
@@ -292,6 +295,8 @@ def arrange(score: Score, mode: str = "dual", preset: str | None = None, model: 
                 inst = replace(lib[name]) if name else p.instrument(lane.role, lib)
                 if lane.role == "lead" and use_vocals and score.vocal and not name:
                     inst = p.instrument("vocal", lib)
+                if smooth:                            # the instruments add bends of their own
+                    inst = replace(inst, vibrato_cents=0.0, portamento=0.0)
             events = _lane_events(score, p, lane, use_vocals)
             if dynamics:
                 events = _follow_sections(events, score, lane, p.echo_beats)

@@ -1,4 +1,4 @@
-# Development status: 0.2.0 (2026-12-16)
+# Development status: 0.3.0 (2026-12-16)
 
 ## Verified (automated tests, or an install on clean-ish Ubuntu 24.04)
 * File → analysis → arrangement → emulated SID → MP3 320k / WAV 24-bit / FLAC / MIDI.
@@ -31,6 +31,11 @@ so treat them as optimistic.
   rhythm. They cannot tell whether an arrangement is good. Nothing here is claimed to match
   handcrafted SID arrangements.
 * Real commercial or live recordings.
+
+## Pitch-bend smoothing and quantizing (0.3.0)
+Off by default; tested on constructed note lists, not on a real recording. Smoothing can also
+flatten intentional bends and fast semitone ornaments. Quantizing assumes straight or triplet
+subdivisions of the detected beat (no swing setting).
 
 ## Known limitations
 * Melody extraction from the full mix is the weakest stage without AI stems.
