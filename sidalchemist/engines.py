@@ -14,11 +14,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import paths
 from .audio import SR
 from .model import Chord, Hit, Note, Section
 
-# Pinned: SheetSage2 runs Python shipped with the model, so never follow a moving branch.
-SHEETSAGE_REPO, SHEETSAGE_REV = "m-a-p/SheetSage2", None
+SHEETSAGE_REPO = "m-a-p/SheetSage2"
 ROFORMER_REPO, ROFORMER_FILE, ROFORMER_REV = "KimberleyJSN/melbandroformer", "MelBandRoformer.ckpt", None
 MUSCRIPTOR_SIZE = "medium"
 
@@ -37,6 +37,21 @@ def _has(*modules: str) -> bool:
 def available() -> dict[str, bool]:
     return {"sheetsage": _has("torch", "transformers"), "muscriptor": _has("torch", "muscriptor"),
             "roformer": _has("torch", "bs_roformer", "huggingface_hub")}
+
+
+def locked_revision(repo: str) -> str:
+    """The model version first downloaded, kept from then on.
+
+    SheetSage2 runs Python shipped with the model, so a later change upstream must not be
+    picked up silently. Delete the file to move to a newer version on purpose.
+    """
+    record = paths.data_dir() / (repo.replace("/", "--") + ".revision")
+    if record.is_file():
+        return record.read_text().strip()
+    from huggingface_hub import HfApi
+    revision = HfApi().model_info(repo).sha
+    record.write_text(revision + "\n")
+    return revision
 
 
 def _device(min_free_gb: float) -> str:
@@ -165,7 +180,7 @@ def lead_sheet(audio: np.ndarray, log=None) -> LeadSheet:
     device = _device(4.5)
     if log:
         log(f"SheetSage2 is writing the lead sheet on the {'GPU' if device == 'cuda' else 'CPU'}")
-    model = AutoModel.from_pretrained(SHEETSAGE_REPO, revision=SHEETSAGE_REV,
+    model = AutoModel.from_pretrained(SHEETSAGE_REPO, revision=locked_revision(SHEETSAGE_REPO),
                                       trust_remote_code=True).eval().to(device)
     result = model.transcribe(mono, sampling_rate=24000)
     sheet = parse_lead_sheet(result["labs"])

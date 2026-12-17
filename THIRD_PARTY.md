@@ -26,3 +26,10 @@ SID Alchemist itself is GPL-3.0-or-later (compatible with all of the above).
 
 The Demucs weight licence matters if you distribute or sell output that depends on it.
 This file is not legal advice.
+
+## Optional engines (0.4.0), downloaded by the user, never bundled
+| Component | Code | Model weights |
+|---|---|---|
+| SheetSage2 (m-a-p), on MERT-v2 | shipped with the model | CC BY-NC 4.0: **non-commercial only** |
+| MuScriptor (Kyutai, Mirelo) | MIT | CC BY-NC 4.0: **non-commercial only**, licence must be accepted on Hugging Face |
+| Mel-Band RoFormer (Kimberley Jensen) | BS-RoFormer 0.3.10, MIT | MIT on the model card |

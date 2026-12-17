@@ -7,14 +7,14 @@
 * First AI separation also downloads the Demucs weights from huggingface.co into `~/.cache`.
 
 ## Install
-    sudo apt install ./sid-alchemist_0.3.0_amd64.deb
+    sudo apt install ./sid-alchemist_0.4.0_amd64.deb
 
 Use a terminal rather than double-clicking: the download step takes several minutes and the
 terminal shows progress.
 
 To skip AI separation (small, fast install):
 
-    sudo SID_ALCHEMIST_NO_AI=1 apt install ./sid-alchemist_0.3.0_amd64.deb
+    sudo SID_ALCHEMIST_NO_AI=1 apt install ./sid-alchemist_0.4.0_amd64.deb
 
 ## NVIDIA
 The CUDA build of PyTorch 2.15 targets CUDA 13, which needs a recent driver (580 series or
@@ -35,3 +35,17 @@ Your music, projects and `~/.local/share/sid-alchemist` queue are left alone.
 `requirements.txt`, `requirements-ai.txt` and `requirements-nodeps.txt` pin every Python
 package (compiled for Python 3.12 from the `.in` files with `uv pip compile`). Hashes are not
 pinned. The SID engine source is vendored in `third_party/` at the commit in `UPSTREAM_COMMIT`.
+
+## Higher-accuracy engines
+Installed with the package (or `sudo sid-alchemist-setup best`). Models download on the first
+import, several GB in total, into `~/.cache/huggingface`. SheetSage2 and MuScriptor weights are
+for non-commercial use (CC BY-NC 4.0).
+
+MuScriptor needs one manual step, as yourself (not with sudo):
+1. Accept the licence at https://huggingface.co/MuScriptor/muscriptor-medium
+   (and `muscriptor-small`, used when no suitable GPU is found).
+2. Run `/opt/sid-alchemist/venv/bin/hf auth login` with a read-only token.
+
+Without this, bass and drums come from the built-in methods and a warning says so.
+The GPU is used only if PyTorch 2.15 supports your NVIDIA driver (about 580 or newer);
+otherwise everything runs on the CPU, much more slowly.

@@ -1,4 +1,4 @@
-# Development status: 0.3.0 (2026-12-16)
+# Development status: 0.4.0 (2026-12-16)
 
 ## Verified (automated tests, or an install on clean-ish Ubuntu 24.04)
 * File → analysis → arrangement → emulated SID → MP3 320k / WAV 24-bit / FLAC / MIDI.
@@ -37,6 +37,17 @@ Off by default; tested on constructed note lists, not on a real recording. Smoot
 flatten intentional bends and fast semitone ornaments. Quantizing assumes straight or triplet
 subdivisions of the detected beat (no swing setting).
 
+## New engines in 0.4.0: NOT YET RUN WITH THEIR MODELS
+SheetSage2, MuScriptor and Mel-Band RoFormer are integrated but have never produced a
+transcription here: the build machine cannot download the weights, and a GPU test on Hugging
+Face was refused (402, the account needs credit).
+
+Checked: the packages install together on Python 3.12 (PyTorch 2.15); the RoFormer network
+built from our settings has 228.2 M parameters, matching the 913 MB checkpoint, and runs; its
+chunk joining is lossless; output parsing and fallback to the built-in methods are tested with
+constructed data. Not checked: loading any real weights, SheetSage2's code on this stack,
+accuracy, speed, GPU memory use. `python scripts/gpu_check.py` checks all of these.
+
 ## Known limitations
 * Melody extraction from the full mix is the weakest stage without AI stems.
 * Genre is a rule of thumb from tempo and kick pattern; choose the preset yourself if it matters.
@@ -51,7 +62,7 @@ subdivisions of the detected beat (no swing setting).
 * BS-RoFormer, MT3 and Essentia are deliberately not used (see THIRD_PARTY.md).
 
 ## Next
-1. Run real songs with Demucs; tune transcription and presets from listening.
+1. Run `scripts/gpu_check.py`, then real songs; tune from listening.
 2. Per-section instrument changes and breakdown effects.
 3. Note editor with a confidence filter.
 4. Optional higher-quality vocal separation if a suitably licensed model is found.

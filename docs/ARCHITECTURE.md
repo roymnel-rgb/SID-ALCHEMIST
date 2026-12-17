@@ -11,6 +11,7 @@
 | `model.py` | `Score`, notes, chords, hits, with per-note confidence. The contract between stages. |
 | `sources/` | One `SourceAdapter` per provider. The engine never sees where audio came from. |
 | `separate.py`, `hardware.py` | Stem separation; device and segment size from free VRAM; CPU fallback. |
+| `engines.py` | Optional SheetSage2, MuScriptor and Mel-Band RoFormer, with fallback to the built-in methods. |
 | `cleanup.py` | Optional pitch-bend smoothing and beat-grid quantizing, applied to a copy at arrange time. |
 | `analysis.py` | Tempo, beats, key, chords, sections, drum onsets, preset suggestion. |
 | `transcribe.py` | Basic Pitch (ONNX) for polyphony, pYIN for bass and vocals. |

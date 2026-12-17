@@ -1,2 +1,2 @@
 """SID Alchemist: turn music into Commodore 64 SID arrangements."""
-__version__ = "0.3.0"
+__version__ = "0.4.0"
