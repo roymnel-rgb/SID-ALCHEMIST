@@ -9,6 +9,7 @@ Weights are never shipped; they download to the user's Hugging Face cache on fir
 from __future__ import annotations
 
 import gc
+import importlib
 import importlib.util
 from dataclasses import dataclass, field
 
@@ -52,6 +53,31 @@ def locked_revision(repo: str) -> str:
     revision = HfApi().model_info(repo).sha
     record.write_text(revision + "\n")
     return revision
+
+
+def diagnose() -> list[tuple[str, str]]:
+    """(check, problem) pairs; an empty problem means the check passed."""
+    results = []
+
+    def check(name, fn):
+        try:
+            fn()
+            results.append((name, ""))
+        except Exception as exc:
+            results.append((name, f"{type(exc).__name__}: {str(exc).strip()[:300]}"))
+
+    for name, module in (("PyTorch", "torch"), ("torchaudio", "torchaudio"), ("SheetSage2 libraries", "transformers"),
+                         ("MuScriptor", "muscriptor"), ("beat detector", "beat_this.inference"),
+                         ("Mel-Band RoFormer", "bs_roformer")):
+        check(name, lambda: importlib.import_module(module))
+
+    def access(repo):
+        from huggingface_hub import HfApi
+        HfApi().auth_check(repo)
+
+    for size in ("small", "medium"):
+        check(f"access to muscriptor-{size}", lambda: access(f"MuScriptor/muscriptor-{size}"))
+    return results
 
 
 def _device(min_free_gb: float) -> str:

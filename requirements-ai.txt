@@ -107,6 +107,7 @@ sphn==0.2.1
 sympy==1.14.0
     # via torch
 torch==2.15.0
+torchaudio==2.11.1
     # via
     #   -r requirements-ai.in
     #   demucs

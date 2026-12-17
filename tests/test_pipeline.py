@@ -227,3 +227,17 @@ def test_pipeline_uses_the_engines_when_present(tmp_path, monkeypatch):
     assert s.bass and any("MuScriptor could not run" in w for w in s.warnings)
     with pytest.raises(RuntimeError, match="MuScriptor failed"):
         analyse(path, Options(separation="hpss", engine="best"))
+
+
+def test_diagnose_reports_each_missing_piece(monkeypatch):
+    import importlib
+    from sidalchemist import engines
+    real = importlib.import_module
+
+    def fake(name, *a):
+        if name == "torchaudio":
+            raise OSError("libcudart.so.13: cannot open shared object file")
+        return real("json")
+    monkeypatch.setattr(engines.importlib, "import_module", fake)
+    found = dict(engines.diagnose())
+    assert "libcudart" in found["torchaudio"] and found["PyTorch"] == ""

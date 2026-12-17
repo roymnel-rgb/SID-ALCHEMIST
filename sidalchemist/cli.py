@@ -17,6 +17,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser("sid-alchemist-cli", description="Turn music into SID arrangements.")
     ap.add_argument("--version", action="version", version=__version__)
     ap.add_argument("--hardware", action="store_true", help="show detected hardware and exit")
+    ap.add_argument("--check", action="store_true", help="test that the AI engines load and are accessible")
     ap.add_argument("source", nargs="?", help="audio file, MIDI file, or supported link")
     ap.add_argument("-o", "--output", action="append", default=[], help="output file (.mp3 .wav .flac .mid)")
     ap.add_argument("--mode", choices=MODES, default="dual")
@@ -43,6 +44,12 @@ def main(argv=None) -> int:
         print(hw.summary())
         print("Processing device:", hw.device()[2])
         return 0
+    if a.check:
+        from .engines import diagnose
+        results = diagnose()
+        for name, problem in results:
+            print(f"{'FAIL' if problem else 'ok  '} {name}" + (f": {problem}" if problem else ""))
+        return 1 if any(problem for _, problem in results) else 0
     if not a.source:
         ap.error("a source is required")
 

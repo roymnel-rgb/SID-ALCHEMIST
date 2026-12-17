@@ -1,4 +1,4 @@
-# Development status: 0.4.0 (2026-12-16)
+# Development status: 0.4.1 (2026-12-16)
 
 ## Verified (automated tests, or an install on clean-ish Ubuntu 24.04)
 * File → analysis → arrangement → emulated SID → MP3 320k / WAV 24-bit / FLAC / MIDI.
@@ -47,6 +47,11 @@ built from our settings has 228.2 M parameters, matching the 913 MB checkpoint, 
 chunk joining is lossless; output parsing and fallback to the built-in methods are tested with
 constructed data. Not checked: loading any real weights, SheetSage2's code on this stack,
 accuracy, speed, GPU memory use. `python scripts/gpu_check.py` checks all of these.
+
+## First real install (0.4.0, CPU-only laptop)
+The installer paired CPU-only PyTorch with the CUDA build of torchaudio, which cannot load, so
+SheetSage2 never ran and MuScriptor downloaded nothing. 0.4.1 installs matching builds, adds
+`sid-alchemist-cli --check`, and shows a dialog when an engine fails. Not yet confirmed on that laptop.
 
 ## Known limitations
 * Melody extraction from the full mix is the weakest stage without AI stems.

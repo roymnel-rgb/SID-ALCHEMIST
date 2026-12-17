@@ -20,9 +20,14 @@ ai() {
     if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
         echo "NVIDIA GPU found: installing PyTorch with CUDA (several GB)."
         $PIP install -r "$APP/requirements-ai.txt"
+        # An earlier CPU-only torchaudio counts as "already satisfied", so replace it outright.
+        $PIP install --force-reinstall --no-deps torchaudio==2.11.1
     else
         echo "No working NVIDIA driver: installing CPU-only PyTorch."
-        $PIP install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+        CPU=https://download.pytorch.org/whl/cpu
+        $PIP install torch==2.15.0 --index-url $CPU
+        # torchaudio must be the same build as torch: the default one needs NVIDIA libraries.
+        $PIP install --force-reinstall --no-deps torchaudio==2.11.1 --index-url $CPU
         $PIP install -c "$APP/requirements.txt" demucs==4.1.0
     fi
 }
@@ -30,6 +35,8 @@ ai() {
 best() {
     $PIP install -r "$APP/requirements-best.txt"
     $PIP install --no-deps BS-RoFormer==0.3.10
+    "$APP/venv/bin/python" -c "import torch, torchaudio, transformers, muscriptor, beat_this.inference, bs_roformer" \
+        || { echo "The engines installed but do not load; see the error above." >&2; return 1; }
 }
 
 case "${1:-all}" in

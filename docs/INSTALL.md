@@ -7,14 +7,14 @@
 * First AI separation also downloads the Demucs weights from huggingface.co into `~/.cache`.
 
 ## Install
-    sudo apt install ./sid-alchemist_0.4.0_amd64.deb
+    sudo apt install ./sid-alchemist_0.4.1_amd64.deb
 
 Use a terminal rather than double-clicking: the download step takes several minutes and the
 terminal shows progress.
 
 To skip AI separation (small, fast install):
 
-    sudo SID_ALCHEMIST_NO_AI=1 apt install ./sid-alchemist_0.4.0_amd64.deb
+    sudo SID_ALCHEMIST_NO_AI=1 apt install ./sid-alchemist_0.4.1_amd64.deb
 
 ## NVIDIA
 The CUDA build of PyTorch 2.15 targets CUDA 13, which needs a recent driver (580 series or

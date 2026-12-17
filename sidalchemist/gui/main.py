@@ -561,6 +561,12 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"{s.title} — {s.tempo:.0f} BPM, {s.key}"
                                      + (f" — {len(r['warnings'])} warning(s), see Analysis" if r["warnings"] else ""))
         self._busy(False)
+        failed = [w for w in s.warnings if "could not run" in w]
+        if failed and s is not getattr(self, "_warned_score", None):      # once per import, not per re-render
+            self._warned_score = s
+            QMessageBox.warning(self, "Some AI engines did not run",
+                                "This version was made with the older built-in methods for those parts.\n\n"
+                                + "\n\n".join(failed))
 
     # ---------------------------------------------------------------- instruments
     def _fill_voices(self):
